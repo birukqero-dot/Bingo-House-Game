@@ -1,0 +1,19 @@
+packages:
+  "framer-motion": "For page transitions, bingo ball pop-ins, and smooth interactions"
+  "clsx": "Classname utility"
+  "tailwind-merge": "Classname utility"
+  "date-fns": "For formatting transaction timestamps"
+  "@telegram-apps/sdk-react": "For Telegram Web App context and native UI integration"
+
+images:
+  - path: "artifacts/panda-bingo/public/images/panda-neon-logo.png"
+    description: "A cyberpunk neon glowing panda face logo on a pitch black background, electric green and purple accents, high quality gaming style"
+    aspect_ratio: "1:1"
+  - path: "artifacts/panda-bingo/public/images/bingo-bg.png"
+    description: "Dark abstract cyberpunk geometric background with subtle glowing grid lines in deep purple and cyan, perfect for a gaming app background"
+    aspect_ratio: "9:16"
+
+notes:
+  - Telegram Mini App integration using @telegram-apps/sdk-react
+  - Assumes standard Shadcn UI components exist in src/components/ui/
+  - Game state polling implemented via React Query refetchInterval

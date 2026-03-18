@@ -1,0 +1,44 @@
+import { Switch, Route, Router as WouterRouter } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthWrapper } from "@/components/AuthWrapper";
+import { Home } from "@/pages/Home";
+import { Lobby } from "@/pages/Lobby";
+import { CardSelection } from "@/pages/CardSelection";
+import { LiveGame } from "@/pages/LiveGame";
+import { Wallet } from "@/pages/Wallet";
+import { History } from "@/pages/History";
+import { Referral } from "@/pages/Referral";
+import { Admin } from "@/pages/Admin";
+import NotFound from "@/pages/not-found";
+
+const queryClient = new QueryClient();
+
+function Router() {
+  return (
+    <Switch>
+      <Route path="/" component={Home} />
+      <Route path="/lobby" component={Lobby} />
+      <Route path="/select-cards" component={CardSelection} />
+      <Route path="/game" component={LiveGame} />
+      <Route path="/wallet" component={Wallet} />
+      <Route path="/history" component={History} />
+      <Route path="/referral" component={Referral} />
+      <Route path="/admin" component={Admin} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <AuthWrapper>
+          <Router />
+        </AuthWrapper>
+      </WouterRouter>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

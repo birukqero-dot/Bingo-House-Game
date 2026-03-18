@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Panda Bingo"
+version = "1.0.0"
+id = "artifacts/panda-bingo"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 22575
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/panda-bingo run dev"
+
+[services.env]
+PORT = "22575"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/panda-bingo", "run", "build"]
+publicDir = "artifacts/panda-bingo/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

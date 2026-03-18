@@ -2,6 +2,8 @@
 
 ## Overview
 
+**Panda Bingo** - A Telegram Mini App for playing multiplayer Bingo with Ethiopian Birr (ETB). 
+
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
 ## Stack
@@ -15,82 +17,85 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **Frontend**: React + Vite, TailwindCSS, Framer Motion, wouter
+
+## Panda Bingo Features
+
+- **Dark Theme** Telegram Mini App UI
+- **Multiplayer Bingo** - 5x5 grid with BINGO columns (1-75 numbers)
+- **Stakes**: 10, 20, 30, 50 ETB
+- **Card Selection**: Users pick 1-2 cards; cost = stake × num cards
+- **Live Number Drawing**: Random number every 7 seconds, shown as animated bingo balls
+- **Waiting Room**: 40-second countdown, starts when ≥2 players join
+- **Signup Bonus**: 20 ETB free for new users
+- **Referral System**: 2 ETB per referred user
+- **Deposit**: Telebirr (0921227131) and CBE (1000215885724)
+- **Withdrawal**: Requires 100 ETB minimum deposit to withdraw bonus
+- **Admin Panel**: User management, transaction approval, balance adjustment, broadcast, game settings
+
+## Admin Details
+
+- **Owner Telegram ID**: 7014351193 (@AWGEBB)
+- **Admin access**: Automatically granted to Telegram ID 7014351193
+- **Payment**: Telebirr 0921227131 | CBE 1000215885724
+
+## Auth
+
+- Users auto-register via Telegram WebApp `initDataUnsafe.user`
+- In non-Telegram environments, a demo user (`demo_user_123`) is used
+- Telegram ID stored in `localStorage` as `panda_bingo_telegram_id`
+- `x-telegram-id` header injected automatically in all API calls via `custom-fetch.ts`
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
+├── artifacts/
+│   ├── api-server/         # Express API server
+│   │   ├── src/routes/
+│   │   │   ├── auth.ts     # Register, /me
+│   │   │   ├── wallet.ts   # Balance, deposit, withdraw, referral
+│   │   │   ├── game.ts     # Lobby, join, cards, state, claim-bingo
+│   │   │   └── admin.ts    # Admin-only management
+│   │   └── src/lib/
+│   │       ├── bingo.ts    # Card generation, Bingo check logic
+│   │       └── gameEngine.ts # Game state, timers, draw logic
+│   └── panda-bingo/        # React + Vite frontend
+│       └── src/
+│           ├── pages/      # Home, Lobby, CardSelection, LiveGame, Wallet, History, Referral, Admin
+│           └── components/ # AuthWrapper, TopBar, BingoCardGrid, DrawnBalls
+├── lib/
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
+│   ├── api-client-react/   # Generated React Query hooks (+ custom-fetch with auth header injection)
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│   └── db/
+│       └── src/schema/
+│           ├── users.ts
+│           ├── transactions.ts
+│           ├── games.ts
+│           ├── bingo_cards.ts
+│           └── game_settings.ts
 ```
+
+## Game Flow
+
+1. User selects stake → POST /api/game/join → enters waiting room
+2. Waiting room countdown (40s) starts when ≥2 players join
+3. GET /api/game/cards → shows 6 bingo cards
+4. User selects 1-2 cards → POST /api/game/select-cards (deducts stake × numCards)
+5. Game starts → numbers drawn every 7 seconds
+6. GET /api/game/state (polled every 2s) updates the UI
+7. When Bingo detected → POST /api/game/claim-bingo
+8. Winner announced, 5s pause, then redirect to lobby
+
+## Root Commands
+
+- `pnpm run build` — runs typecheck first, then recursively runs build
+- `pnpm run typecheck` — runs tsc --build --emitDeclarationOnly
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API client
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+Every package extends `tsconfig.base.json`. Root `tsconfig.json` is a solution file for libs only.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
-
-## Root Scripts
-
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
-
-## Packages
-
-### `artifacts/api-server` (`@workspace/api-server`)
-
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
-
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+Production migrations are handled by Replit when publishing. In dev: `pnpm --filter @workspace/db run push`.

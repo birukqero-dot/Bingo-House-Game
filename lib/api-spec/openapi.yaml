@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Panda Bingo API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: wallet
+    description: Wallet operations
+  - name: game
+    description: Game operations
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,380 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/register:
+    post:
+      operationId: registerUser
+      tags: [auth]
+      summary: Register or login via Telegram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "200":
+          description: User registered or logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /wallet/balance:
+    get:
+      operationId: getBalance
+      tags: [wallet]
+      summary: Get user wallet balance
+      responses:
+        "200":
+          description: Balance info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletBalance"
+
+  /wallet/deposit:
+    post:
+      operationId: requestDeposit
+      tags: [wallet]
+      summary: Submit deposit request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepositRequest"
+      responses:
+        "200":
+          description: Deposit request submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /wallet/withdraw:
+    post:
+      operationId: requestWithdraw
+      tags: [wallet]
+      summary: Submit withdrawal request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawRequest"
+      responses:
+        "200":
+          description: Withdraw request submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /wallet/transactions:
+    get:
+      operationId: getTransactions
+      tags: [wallet]
+      summary: Get transaction history
+      responses:
+        "200":
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  /wallet/referral:
+    get:
+      operationId: getReferralInfo
+      tags: [wallet]
+      summary: Get referral link and stats
+      responses:
+        "200":
+          description: Referral info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralInfo"
+
+  /game/lobby:
+    get:
+      operationId: getLobby
+      tags: [game]
+      summary: Get current lobby state
+      responses:
+        "200":
+          description: Lobby state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LobbyState"
+
+  /game/join:
+    post:
+      operationId: joinGame
+      tags: [game]
+      summary: Join a game lobby with a stake
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinGameRequest"
+      responses:
+        "200":
+          description: Joined game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinGameResponse"
+
+  /game/cards:
+    get:
+      operationId: getCards
+      tags: [game]
+      summary: Get available bingo cards for selection
+      responses:
+        "200":
+          description: Available cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BingoCard"
+
+  /game/select-cards:
+    post:
+      operationId: selectCards
+      tags: [game]
+      summary: Select bingo cards for the game
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectCardsRequest"
+      responses:
+        "200":
+          description: Cards selected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectCardsResponse"
+
+  /game/state:
+    get:
+      operationId: getGameState
+      tags: [game]
+      summary: Get current game state
+      responses:
+        "200":
+          description: Game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameState"
+
+  /game/claim-bingo:
+    post:
+      operationId: claimBingo
+      tags: [game]
+      summary: Claim bingo win
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimBingoRequest"
+      responses:
+        "200":
+          description: Bingo claim result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimBingoResponse"
+
+  /game/history:
+    get:
+      operationId: getGameHistory
+      tags: [game]
+      summary: Get past game results
+      responses:
+        "200":
+          description: Game history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameResult"
+
+  /admin/users:
+    get:
+      operationId: adminGetUsers
+      tags: [admin]
+      summary: Get all users (admin only)
+      responses:
+        "200":
+          description: User list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUserRecord"
+
+  /admin/transactions:
+    get:
+      operationId: adminGetTransactions
+      tags: [admin]
+      summary: Get all pending transactions (admin only)
+      responses:
+        "200":
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  /admin/approve-transaction:
+    post:
+      operationId: adminApproveTransaction
+      tags: [admin]
+      summary: Approve or reject a transaction (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveTransactionRequest"
+      responses:
+        "200":
+          description: Transaction updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /admin/adjust-balance:
+    post:
+      operationId: adminAdjustBalance
+      tags: [admin]
+      summary: Manually adjust user balance (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustBalanceRequest"
+      responses:
+        "200":
+          description: Balance adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /admin/broadcast:
+    post:
+      operationId: adminBroadcast
+      tags: [admin]
+      summary: Broadcast message to all users (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BroadcastRequest"
+      responses:
+        "200":
+          description: Broadcast result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BroadcastResult"
+
+  /admin/game-settings:
+    get:
+      operationId: adminGetGameSettings
+      tags: [admin]
+      summary: Get game settings (admin only)
+      responses:
+        "200":
+          description: Game settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSettings"
+    post:
+      operationId: adminUpdateGameSettings
+      tags: [admin]
+      summary: Update game settings (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameSettings"
+      responses:
+        "200":
+          description: Game settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSettings"
+
+  /admin/start-game:
+    post:
+      operationId: adminStartGame
+      tags: [admin]
+      summary: Manually start a game (admin only)
+      responses:
+        "200":
+          description: Game started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameState"
+
+  /admin/block-user:
+    post:
+      operationId: adminBlockUser
+      tags: [admin]
+      summary: Block or unblock a user (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockUserRequest"
+      responses:
+        "200":
+          description: User blocked/unblocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserRecord"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +411,386 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    RegisterRequest:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        username:
+          type: string
+        referralCode:
+          type: string
+          nullable: true
+      required: [telegramId, firstName]
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+          nullable: true
+        username:
+          type: string
+          nullable: true
+        balance:
+          type: number
+        bonusBalance:
+          type: number
+        totalDeposited:
+          type: number
+        referralCode:
+          type: string
+        isBlocked:
+          type: boolean
+        isAdmin:
+          type: boolean
+        currentGameId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, telegramId, firstName, balance, bonusBalance, totalDeposited, referralCode, isBlocked, isAdmin, createdAt]
+
+    WalletBalance:
+      type: object
+      properties:
+        balance:
+          type: number
+        bonusBalance:
+          type: number
+        totalBalance:
+          type: number
+      required: [balance, bonusBalance, totalBalance]
+
+    DepositRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+        method:
+          type: string
+          enum: [telebirr, cbe]
+        referenceNumber:
+          type: string
+      required: [amount, method, referenceNumber]
+
+    WithdrawRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+        method:
+          type: string
+          enum: [telebirr, cbe]
+        phoneNumber:
+          type: string
+        accountNumber:
+          type: string
+          nullable: true
+      required: [amount, method, phoneNumber]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+          enum: [deposit, withdrawal, bonus, game_win, game_stake]
+        amount:
+          type: number
+        method:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        referenceNumber:
+          type: string
+          nullable: true
+        phoneNumber:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, userId, type, amount, status, createdAt]
+
+    ReferralInfo:
+      type: object
+      properties:
+        referralCode:
+          type: string
+        referralLink:
+          type: string
+        totalReferrals:
+          type: integer
+        totalEarned:
+          type: number
+      required: [referralCode, referralLink, totalReferrals, totalEarned]
+
+    LobbyState:
+      type: object
+      properties:
+        activeGame:
+          $ref: "#/components/schemas/GameState"
+          nullable: true
+        waitingPlayers:
+          type: integer
+        countdown:
+          type: integer
+          nullable: true
+        stake:
+          type: number
+          nullable: true
+      required: [waitingPlayers]
+
+    JoinGameRequest:
+      type: object
+      properties:
+        stake:
+          type: number
+          enum: [10, 20, 30, 50]
+      required: [stake]
+
+    JoinGameResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        gameId:
+          type: integer
+          nullable: true
+        message:
+          type: string
+      required: [success, message]
+
+    BingoCard:
+      type: object
+      properties:
+        cardId:
+          type: integer
+        numbers:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+              nullable: true
+      required: [cardId, numbers]
+
+    SelectCardsRequest:
+      type: object
+      properties:
+        cardIds:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 2
+      required: [cardIds]
+
+    SelectCardsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/BingoCard"
+        totalCost:
+          type: number
+      required: [success, cards, totalCost]
+
+    GameState:
+      type: object
+      properties:
+        gameId:
+          type: integer
+        status:
+          type: string
+          enum: [waiting, active, finished]
+        stake:
+          type: number
+        playerCount:
+          type: integer
+        prizePool:
+          type: number
+        drawnNumbers:
+          type: array
+          items:
+            type: integer
+        lastDrawnNumber:
+          type: integer
+          nullable: true
+        countdown:
+          type: integer
+          nullable: true
+        winner:
+          $ref: "#/components/schemas/WinnerInfo"
+          nullable: true
+        myCards:
+          type: array
+          items:
+            $ref: "#/components/schemas/BingoCard"
+      required: [gameId, status, stake, playerCount, prizePool, drawnNumbers]
+
+    WinnerInfo:
+      type: object
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+          nullable: true
+        firstName:
+          type: string
+        cardId:
+          type: integer
+        prize:
+          type: number
+      required: [userId, firstName, cardId, prize]
+
+    ClaimBingoRequest:
+      type: object
+      properties:
+        cardId:
+          type: integer
+      required: [cardId]
+
+    ClaimBingoResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        message:
+          type: string
+        prize:
+          type: number
+          nullable: true
+      required: [valid, message]
+
+    GameResult:
+      type: object
+      properties:
+        gameId:
+          type: integer
+        stake:
+          type: number
+        playerCount:
+          type: integer
+        prizePool:
+          type: number
+        winner:
+          $ref: "#/components/schemas/WinnerInfo"
+          nullable: true
+        finishedAt:
+          type: string
+      required: [gameId, stake, playerCount, prizePool, finishedAt]
+
+    AdminUserRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        username:
+          type: string
+          nullable: true
+        balance:
+          type: number
+        bonusBalance:
+          type: number
+        totalDeposited:
+          type: number
+        isBlocked:
+          type: boolean
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+      required: [id, telegramId, firstName, balance, bonusBalance, totalDeposited, isBlocked, isAdmin, createdAt]
+
+    ApproveTransactionRequest:
+      type: object
+      properties:
+        transactionId:
+          type: integer
+        action:
+          type: string
+          enum: [approve, reject]
+        note:
+          type: string
+          nullable: true
+      required: [transactionId, action]
+
+    AdjustBalanceRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+        amount:
+          type: number
+        note:
+          type: string
+      required: [userId, amount, note]
+
+    BroadcastRequest:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+
+    BroadcastResult:
+      type: object
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+      required: [sent, failed]
+
+    GameSettings:
+      type: object
+      properties:
+        minBet:
+          type: number
+        houseEdgePercent:
+          type: number
+        drawIntervalSeconds:
+          type: integer
+        waitingRoomSeconds:
+          type: integer
+        jackpotPool:
+          type: number
+      required: [minBet, houseEdgePercent, drawIntervalSeconds, waitingRoomSeconds, jackpotPool]
+
+    BlockUserRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+        blocked:
+          type: boolean
+      required: [userId, blocked]
