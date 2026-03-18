@@ -32,7 +32,7 @@ export function Home() {
             <h2 className="font-display font-black text-4xl leading-none mb-2">WIN REAL CASH</h2>
             <p className="text-muted-foreground mb-6 text-sm">Join the multiplayer lobby and play for the jackpot!</p>
             
-            <Link href="/lobby" className="block w-full">
+            <Link href="/select-cards" className="block w-full">
               <button className="w-full py-4 rounded-xl bg-primary text-primary-foreground font-display font-bold text-lg flex items-center justify-center gap-2 hover:bg-primary/90 transition-all active:scale-95 shadow-[0_0_20px_hsla(150,100%,50%,0.4)]">
                 <PlayCircle className="w-6 h-6" />
                 START PLAYING

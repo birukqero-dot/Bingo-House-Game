@@ -88,19 +88,6 @@ router.post("/join", async (req, res) => {
   }
 
   const result = await joinLobby(user.id, stake);
-  const settings = await getSettings();
-
-  const game = await db.query.gamesTable.findFirst({ where: eq(gamesTable.id, result.gameId) });
-  if (game) {
-    const newPlayerCount = game.playerCount + 1;
-    await db.update(gamesTable).set({
-      playerCount: newPlayerCount,
-    }).where(eq(gamesTable.id, result.gameId));
-
-    if (newPlayerCount >= 2) {
-      startWaitingRoomCountdown(result.gameId, settings.waitingRoomSeconds);
-    }
-  }
 
   return res.json({
     success: true,
@@ -196,6 +183,13 @@ router.post("/select-cards", async (req, res) => {
       eq(bingoCardsTable.userId, user.id)
     ),
   });
+
+  // Start the countdown as soon as any player confirms their cards
+  const settings = await getSettings();
+  const currentCountdown = getWaitingRoomCountdown(user.currentGameId);
+  if (currentCountdown === null) {
+    startWaitingRoomCountdown(user.currentGameId, settings.waitingRoomSeconds);
+  }
 
   return res.json({
     success: true,
