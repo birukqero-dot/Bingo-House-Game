@@ -5,9 +5,11 @@
  * Panda Bingo API
  * OpenAPI spec version: 0.1.0
  */
+import type { JoinGameResponseStatus } from "./joinGameResponseStatus";
 
 export interface JoinGameResponse {
   success: boolean;
   gameId?: number | null;
+  status: JoinGameResponseStatus;
   message: string;
 }

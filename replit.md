@@ -77,16 +77,25 @@ artifacts-monorepo/
 │           └── game_settings.ts
 ```
 
-## Game Flow
+## Game Flow (stake-based rooms, 1-400 card pool)
 
-1. User selects stake → POST /api/game/join → enters waiting room
-2. Waiting room countdown (40s) starts when ≥2 players join
-3. GET /api/game/cards → shows 6 bingo cards
-4. User selects 1-2 cards → POST /api/game/select-cards (deducts stake × numCards)
-5. Game starts → numbers drawn every 7 seconds
-6. GET /api/game/state (polled every 2s) updates the UI
-7. When Bingo detected → POST /api/game/claim-bingo
-8. Winner announced, 5s pause, then redirect to lobby
+1. User selects stake → POST /api/game/join?{stake}.
+   - If a game is already active for that stake → response status="in_progress"; UI shows "Waiting for next round..." and polls GET /api/game/lobby?stake=X until the round ends.
+   - Else status="joined" — user enters the waiting room for that stake.
+2. GET /api/game/cards → returns the 1-400 card pool with availability + claimedBy info; user's own card includes the 5x5 grid.
+3. User taps a number (1-400) → POST /api/game/select-cards { cardNumber } → claims that slot (lazy generation), deducts stake, starts 40s countdown on first claim.
+4. Countdown holds at 0 if fewer than 2 players. When ≥2 players are in, game starts.
+5. Drawing mode (game_settings.drawingMode):
+   - "auto" → server draws every drawIntervalSeconds.
+   - "manual" → admin must press POST /api/admin/draw-number from the Admin → Settings tab.
+6. GET /api/game/state (polled) updates board; bingo auto-detected on each draw, or user calls POST /api/game/claim-bingo.
+7. Winner credited, 5s pause, redirect to /select-cards.
+
+## Admin (DB-stored token)
+
+- Admin Telegram ID is stored in `game_settings.adminTelegramId` (default 7014351193).
+- Admin → Settings tab edits: drawing mode, admin Telegram ID, min bet, house edge, draw interval, waiting time, jackpot.
+- Admin → Settings also has a "Manual Number Draw" panel (`POST /admin/draw-number`) for when drawingMode = manual.
 
 ## Root Commands
 

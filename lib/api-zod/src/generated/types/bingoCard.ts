@@ -8,5 +8,6 @@
 
 export interface BingoCard {
   cardId: number;
+  cardNumber?: number;
   numbers: (number | null)[][];
 }

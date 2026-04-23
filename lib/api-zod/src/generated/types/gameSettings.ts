@@ -5,6 +5,7 @@
  * Panda Bingo API
  * OpenAPI spec version: 0.1.0
  */
+import type { GameSettingsDrawingMode } from "./gameSettingsDrawingMode";
 
 export interface GameSettings {
   minBet: number;
@@ -12,4 +13,6 @@ export interface GameSettings {
   drawIntervalSeconds: number;
   waitingRoomSeconds: number;
   jackpotPool: number;
+  drawingMode: GameSettingsDrawingMode;
+  adminTelegramId: string;
 }

@@ -127,6 +127,7 @@ export interface WinnerInfo {
 
 export interface BingoCard {
   cardId: number;
+  cardNumber?: number;
   numbers: (number | null)[][];
 }
 
@@ -148,6 +149,7 @@ export interface LobbyState {
   waitingPlayers: number;
   countdown?: number | null;
   stake?: number | null;
+  gameInProgress: boolean;
 }
 
 export type JoinGameRequestStake =
@@ -164,18 +166,47 @@ export interface JoinGameRequest {
   stake: JoinGameRequestStake;
 }
 
+export type JoinGameResponseStatus =
+  (typeof JoinGameResponseStatus)[keyof typeof JoinGameResponseStatus];
+
+export const JoinGameResponseStatus = {
+  joined: "joined",
+  in_progress: "in_progress",
+} as const;
+
 export interface JoinGameResponse {
   success: boolean;
   gameId?: number | null;
+  status: JoinGameResponseStatus;
   message: string;
+}
+
+export type CardPoolEntryClaimedBy = {
+  userId: number;
+  firstName: string;
+} | null;
+
+export interface CardPoolEntry {
+  cardNumber: number;
+  available: boolean;
+  isMine: boolean;
+  cardId?: number | null;
+  numbers?: (number | null)[][] | null;
+  claimedBy?: CardPoolEntryClaimedBy;
+}
+
+export interface DrawNumberResponse {
+  drawn?: number | null;
+  continued: boolean;
+  gameId: number;
 }
 
 export interface SelectCardsRequest {
   /**
-   * @minItems 1
-   * @maxItems 2
+   * @minimum 1
+   * @maximum 400
    */
-  cardIds: number[];
+  cardNumber: number;
 }
 
 export interface SelectCardsResponse {
@@ -245,15 +276,38 @@ export interface BroadcastResult {
   failed: number;
 }
 
+export type GameSettingsDrawingMode =
+  (typeof GameSettingsDrawingMode)[keyof typeof GameSettingsDrawingMode];
+
+export const GameSettingsDrawingMode = {
+  auto: "auto",
+  manual: "manual",
+} as const;
+
 export interface GameSettings {
   minBet: number;
   houseEdgePercent: number;
   drawIntervalSeconds: number;
   waitingRoomSeconds: number;
   jackpotPool: number;
+  drawingMode: GameSettingsDrawingMode;
+  adminTelegramId: string;
 }
 
 export interface BlockUserRequest {
   userId: number;
   blocked: boolean;
 }
+
+export type GetLobbyParams = {
+  stake?: GetLobbyStake;
+};
+
+export type GetLobbyStake = (typeof GetLobbyStake)[keyof typeof GetLobbyStake];
+
+export const GetLobbyStake = {
+  NUMBER_10: 10,
+  NUMBER_20: 20,
+  NUMBER_30: 30,
+  NUMBER_50: 50,
+} as const;

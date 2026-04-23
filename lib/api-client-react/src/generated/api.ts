@@ -20,16 +20,18 @@ import type {
   AdjustBalanceRequest,
   AdminUserRecord,
   ApproveTransactionRequest,
-  BingoCard,
   BlockUserRequest,
   BroadcastRequest,
   BroadcastResult,
+  CardPoolEntry,
   ClaimBingoRequest,
   ClaimBingoResponse,
   DepositRequest,
+  DrawNumberResponse,
   GameResult,
   GameSettings,
   GameState,
+  GetLobbyParams,
   HealthStatus,
   JoinGameRequest,
   JoinGameResponse,
@@ -675,37 +677,59 @@ export function useGetReferralInfo<
 }
 
 /**
- * @summary Get current lobby state
+ * @summary Get current lobby state for a stake
  */
-export const getGetLobbyUrl = () => {
-  return `/api/game/lobby`;
+export const getGetLobbyUrl = (params?: GetLobbyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/game/lobby?${stringifiedParams}`
+    : `/api/game/lobby`;
 };
 
-export const getLobby = async (options?: RequestInit): Promise<LobbyState> => {
-  return customFetch<LobbyState>(getGetLobbyUrl(), {
+export const getLobby = async (
+  params?: GetLobbyParams,
+  options?: RequestInit,
+): Promise<LobbyState> => {
+  return customFetch<LobbyState>(getGetLobbyUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetLobbyQueryKey = () => {
-  return [`/api/game/lobby`] as const;
+export const getGetLobbyQueryKey = (params?: GetLobbyParams) => {
+  return [`/api/game/lobby`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetLobbyQueryOptions = <
   TData = Awaited<ReturnType<typeof getLobby>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getLobby>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetLobbyParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLobby>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetLobbyQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetLobbyQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getLobby>>> = ({
     signal,
-  }) => getLobby({ signal, ...requestOptions });
+  }) => getLobby(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getLobby>>,
@@ -720,17 +744,24 @@ export type GetLobbyQueryResult = NonNullable<
 export type GetLobbyQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get current lobby state
+ * @summary Get current lobby state for a stake
  */
 
 export function useGetLobby<
   TData = Awaited<ReturnType<typeof getLobby>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof getLobby>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetLobbyQueryOptions(options);
+>(
+  params?: GetLobbyParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLobby>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLobbyQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -826,14 +857,16 @@ export const useJoinGame = <
 };
 
 /**
- * @summary Get available bingo cards for selection
+ * @summary Get the 1-400 card pool with availability for the current game
  */
 export const getGetCardsUrl = () => {
   return `/api/game/cards`;
 };
 
-export const getCards = async (options?: RequestInit): Promise<BingoCard[]> => {
-  return customFetch<BingoCard[]>(getGetCardsUrl(), {
+export const getCards = async (
+  options?: RequestInit,
+): Promise<CardPoolEntry[]> => {
+  return customFetch<CardPoolEntry[]>(getGetCardsUrl(), {
     ...options,
     method: "GET",
   });
@@ -871,7 +904,7 @@ export type GetCardsQueryResult = NonNullable<
 export type GetCardsQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get available bingo cards for selection
+ * @summary Get the 1-400 card pool with availability for the current game
  */
 
 export function useGetCards<
@@ -1780,6 +1813,87 @@ export const useAdminUpdateGameSettings = <
   TContext
 > => {
   return useMutation(getAdminUpdateGameSettingsMutationOptions(options));
+};
+
+/**
+ * @summary Manually draw the next bingo number (admin only)
+ */
+export const getAdminDrawNumberUrl = () => {
+  return `/api/admin/draw-number`;
+};
+
+export const adminDrawNumber = async (
+  options?: RequestInit,
+): Promise<DrawNumberResponse> => {
+  return customFetch<DrawNumberResponse>(getAdminDrawNumberUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminDrawNumberMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminDrawNumber>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminDrawNumber>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["adminDrawNumber"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminDrawNumber>>,
+    void
+  > = () => {
+    return adminDrawNumber(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminDrawNumberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminDrawNumber>>
+>;
+
+export type AdminDrawNumberMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Manually draw the next bingo number (admin only)
+ */
+export const useAdminDrawNumber = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminDrawNumber>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminDrawNumber>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAdminDrawNumberMutationOptions(options));
 };
 
 /**

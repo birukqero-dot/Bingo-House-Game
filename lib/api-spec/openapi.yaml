@@ -146,7 +146,14 @@ paths:
     get:
       operationId: getLobby
       tags: [game]
-      summary: Get current lobby state
+      summary: Get current lobby state for a stake
+      parameters:
+        - in: query
+          name: stake
+          required: false
+          schema:
+            type: number
+            enum: [10, 20, 30, 50]
       responses:
         "200":
           description: Lobby state
@@ -178,16 +185,16 @@ paths:
     get:
       operationId: getCards
       tags: [game]
-      summary: Get available bingo cards for selection
+      summary: Get the 1-400 card pool with availability for the current game
       responses:
         "200":
-          description: Available cards
+          description: Card pool entries (1..400)
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/BingoCard"
+                  $ref: "#/components/schemas/CardPoolEntry"
 
   /game/select-cards:
     post:
@@ -371,6 +378,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameSettings"
+
+  /admin/draw-number:
+    post:
+      operationId: adminDrawNumber
+      tags: [admin]
+      summary: Manually draw the next bingo number (admin only)
+      responses:
+        "200":
+          description: Draw result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawNumberResponse"
 
   /admin/start-game:
     post:
@@ -559,7 +579,9 @@ components:
         stake:
           type: number
           nullable: true
-      required: [waitingPlayers]
+        gameInProgress:
+          type: boolean
+      required: [waitingPlayers, gameInProgress]
 
     JoinGameRequest:
       type: object
@@ -577,14 +599,62 @@ components:
         gameId:
           type: integer
           nullable: true
+        status:
+          type: string
+          enum: [joined, in_progress]
         message:
           type: string
-      required: [success, message]
+      required: [success, message, status]
+
+    CardPoolEntry:
+      type: object
+      properties:
+        cardNumber:
+          type: integer
+        available:
+          type: boolean
+        isMine:
+          type: boolean
+        cardId:
+          type: integer
+          nullable: true
+        numbers:
+          type: array
+          nullable: true
+          items:
+            type: array
+            items:
+              type: integer
+              nullable: true
+        claimedBy:
+          type: object
+          nullable: true
+          properties:
+            userId:
+              type: integer
+            firstName:
+              type: string
+          required: [userId, firstName]
+      required: [cardNumber, available, isMine]
+
+    DrawNumberResponse:
+      type: object
+      properties:
+        drawn:
+          type: integer
+          nullable: true
+        continued:
+          type: boolean
+        gameId:
+          type: integer
+      required: [continued, gameId]
 
     BingoCard:
       type: object
       properties:
         cardId:
+          type: integer
+        cardNumber:
           type: integer
         numbers:
           type: array
@@ -598,13 +668,11 @@ components:
     SelectCardsRequest:
       type: object
       properties:
-        cardIds:
-          type: array
-          items:
-            type: integer
-          minItems: 1
-          maxItems: 2
-      required: [cardIds]
+        cardNumber:
+          type: integer
+          minimum: 1
+          maximum: 400
+      required: [cardNumber]
 
     SelectCardsResponse:
       type: object
@@ -784,7 +852,12 @@ components:
           type: integer
         jackpotPool:
           type: number
-      required: [minBet, houseEdgePercent, drawIntervalSeconds, waitingRoomSeconds, jackpotPool]
+        drawingMode:
+          type: string
+          enum: [auto, manual]
+        adminTelegramId:
+          type: string
+      required: [minBet, houseEdgePercent, drawIntervalSeconds, waitingRoomSeconds, jackpotPool, drawingMode, adminTelegramId]
 
     BlockUserRequest:
       type: object

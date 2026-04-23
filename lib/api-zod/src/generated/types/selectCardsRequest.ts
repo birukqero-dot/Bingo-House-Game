@@ -8,8 +8,8 @@
 
 export interface SelectCardsRequest {
   /**
-   * @minItems 1
-   * @maxItems 2
+   * @minimum 1
+   * @maximum 400
    */
-  cardIds: number[];
+  cardNumber: number;
 }

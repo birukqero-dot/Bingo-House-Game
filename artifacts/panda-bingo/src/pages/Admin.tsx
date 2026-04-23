@@ -11,6 +11,7 @@ import {
   useAdminGetGameSettings,
   useAdminUpdateGameSettings,
   useAdminBlockUser,
+  useAdminDrawNumber,
 } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
@@ -18,7 +19,9 @@ import {
   CheckCircle2, XCircle, Play, Wallet, ShieldAlert,
   Users, ArrowUpDown, Settings, Megaphone, ArrowLeft,
   Ban, RefreshCcw, AlertCircle, Trophy, ChevronDown, ChevronUp,
+  Hand, Bot, Hash, Key,
 } from "lucide-react";
+import { useEffect } from "react";
 
 type Tab = "transactions" | "users" | "settings" | "broadcast";
 
@@ -47,11 +50,42 @@ export function Admin() {
   const broadcastMutation = useAdminBroadcast();
   const updateSettingsMutation = useAdminUpdateGameSettings();
   const blockMutation = useAdminBlockUser();
+  const drawMutation = useAdminDrawNumber();
 
   const [settingsForm, setSettingsForm] = useState({
     minBet: 10, houseEdgePercent: 20, drawIntervalSeconds: 7,
     waitingRoomSeconds: 40, jackpotPool: 4000,
+    drawingMode: "auto" as "auto" | "manual",
+    adminTelegramId: "",
   });
+  const [lastDrawn, setLastDrawn] = useState<number | null>(null);
+  const [drawError, setDrawError] = useState<string>("");
+
+  // Hydrate the form from server settings once they arrive
+  useEffect(() => {
+    if (gameSettings) {
+      setSettingsForm({
+        minBet: gameSettings.minBet,
+        houseEdgePercent: gameSettings.houseEdgePercent,
+        drawIntervalSeconds: gameSettings.drawIntervalSeconds,
+        waitingRoomSeconds: gameSettings.waitingRoomSeconds,
+        jackpotPool: gameSettings.jackpotPool,
+        drawingMode: gameSettings.drawingMode as "auto" | "manual",
+        adminTelegramId: gameSettings.adminTelegramId || "",
+      });
+    }
+  }, [gameSettings]);
+
+  const handleDrawNumber = async () => {
+    setDrawError("");
+    try {
+      const r = await drawMutation.mutateAsync();
+      setLastDrawn(r.drawn ?? null);
+      if (!r.continued) setDrawError("Game ended (winner declared or pool exhausted).");
+    } catch (err: any) {
+      setDrawError(err?.data?.error || "Failed to draw number.");
+    }
+  };
 
   const handleApprove = async (id: number, action: "approve" | "reject") => {
     await approveMutation.mutateAsync({ data: { transactionId: id, action } });
@@ -400,10 +434,56 @@ export function Admin() {
               </h3>
 
               <div className="space-y-4">
+                {/* Drawing mode toggle */}
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-muted-foreground">Number Drawing Mode</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["auto", "manual"] as const).map(mode => {
+                      const active = settingsForm.drawingMode === mode;
+                      const Icon = mode === "auto" ? Bot : Hand;
+                      return (
+                        <button
+                          key={mode}
+                          onClick={() => setSettingsForm(p => ({ ...p, drawingMode: mode }))}
+                          className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 font-bold text-sm transition-all
+                            ${active
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-border bg-card text-muted-foreground hover:border-primary/40"}`}
+                        >
+                          <Icon className="w-4 h-4" />
+                          {mode === "auto" ? "Auto Draw" : "Manual Draw"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1.5">
+                    {settingsForm.drawingMode === "auto"
+                      ? "System draws a new number every interval automatically."
+                      : "You must press 'Draw Next Number' below to advance the game."}
+                  </p>
+                </div>
+
+                {/* Admin Telegram Token / ID */}
+                <div>
+                  <label className="block text-sm font-medium mb-1.5 text-muted-foreground flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5" /> Admin Telegram ID
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.adminTelegramId}
+                    onChange={e => setSettingsForm(p => ({ ...p, adminTelegramId: e.target.value }))}
+                    placeholder="e.g. 7014351193"
+                    className="w-full bg-input border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-mono"
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Only this Telegram user can access the admin panel. Change carefully — wrong value will lock you out.
+                  </p>
+                </div>
+
                 {[
                   { key: "minBet", label: "Minimum Bet (ETB)", type: "number", step: "1" },
                   { key: "houseEdgePercent", label: "House Edge (%)", type: "number", step: "1" },
-                  { key: "drawIntervalSeconds", label: "Draw Interval (seconds)", type: "number", step: "1" },
+                  { key: "drawIntervalSeconds", label: "Draw Interval (seconds, auto mode)", type: "number", step: "1" },
                   { key: "waitingRoomSeconds", label: "Waiting Room Timer (seconds)", type: "number", step: "1" },
                   { key: "jackpotPool", label: "Jackpot Pool (ETB)", type: "number", step: "100" },
                 ].map(field => (
@@ -412,7 +492,7 @@ export function Admin() {
                     <input
                       type={field.type}
                       step={field.step}
-                      value={settingsForm[field.key as keyof typeof settingsForm]}
+                      value={settingsForm[field.key as keyof typeof settingsForm] as number}
                       onChange={e => setSettingsForm(prev => ({ ...prev, [field.key]: parseFloat(e.target.value) || 0 }))}
                       className="w-full bg-input border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
                     />
@@ -430,6 +510,39 @@ export function Admin() {
 
               {updateSettingsMutation.isSuccess && (
                 <p className="text-center text-primary text-sm mt-3 font-medium">✓ Settings saved!</p>
+              )}
+            </div>
+
+            {/* Manual Draw Panel — useful in manual mode */}
+            <div className="bg-card border border-secondary/30 rounded-2xl p-5">
+              <h3 className="font-bold text-secondary flex items-center gap-2 mb-2">
+                <Hand className="w-4 h-4" /> Manual Number Draw
+              </h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                {gameSettings?.drawingMode === "manual"
+                  ? "Tap to draw the next number for the active game."
+                  : "Currently in Auto mode. You can still force a draw here."}
+              </p>
+
+              {lastDrawn !== null && (
+                <div className="mb-4 flex items-center justify-center gap-3 bg-primary/10 border border-primary/30 rounded-xl py-4">
+                  <Hash className="w-5 h-5 text-primary" />
+                  <span className="font-display text-3xl font-black text-primary">{lastDrawn}</span>
+                  <span className="text-xs text-muted-foreground uppercase">Last drawn</span>
+                </div>
+              )}
+
+              <button
+                onClick={handleDrawNumber}
+                disabled={drawMutation.isPending}
+                className="w-full bg-secondary text-secondary-foreground py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-secondary/90 disabled:opacity-50 transition-all"
+              >
+                <Hand className="w-4 h-4" />
+                {drawMutation.isPending ? "Drawing..." : "Draw Next Number"}
+              </button>
+
+              {drawError && (
+                <p className="text-destructive text-xs text-center mt-2">{drawError}</p>
               )}
             </div>
 

@@ -142,8 +142,14 @@ export const GetReferralInfoResponse = zod.object({
 });
 
 /**
- * @summary Get current lobby state
+ * @summary Get current lobby state for a stake
  */
+export const GetLobbyQueryParams = zod.object({
+  stake: zod
+    .union([zod.literal(10), zod.literal(20), zod.literal(30), zod.literal(50)])
+    .optional(),
+});
+
 export const GetLobbyResponse = zod.object({
   activeGame: zod
     .object({
@@ -168,6 +174,7 @@ export const GetLobbyResponse = zod.object({
         .array(
           zod.object({
             cardId: zod.number(),
+            cardNumber: zod.number().optional(),
             numbers: zod.array(zod.array(zod.number().nullable())),
           }),
         )
@@ -177,6 +184,7 @@ export const GetLobbyResponse = zod.object({
   waitingPlayers: zod.number(),
   countdown: zod.number().nullish(),
   stake: zod.number().nullish(),
+  gameInProgress: zod.boolean(),
 });
 
 /**
@@ -194,25 +202,35 @@ export const JoinGameBody = zod.object({
 export const JoinGameResponse = zod.object({
   success: zod.boolean(),
   gameId: zod.number().nullish(),
+  status: zod.enum(["joined", "in_progress"]),
   message: zod.string(),
 });
 
 /**
- * @summary Get available bingo cards for selection
+ * @summary Get the 1-400 card pool with availability for the current game
  */
 export const GetCardsResponseItem = zod.object({
-  cardId: zod.number(),
-  numbers: zod.array(zod.array(zod.number().nullable())),
+  cardNumber: zod.number(),
+  available: zod.boolean(),
+  isMine: zod.boolean(),
+  cardId: zod.number().nullish(),
+  numbers: zod.array(zod.array(zod.number().nullable())).nullish(),
+  claimedBy: zod
+    .object({
+      userId: zod.number(),
+      firstName: zod.string(),
+    })
+    .nullish(),
 });
 export const GetCardsResponse = zod.array(GetCardsResponseItem);
 
 /**
  * @summary Select bingo cards for the game
  */
-export const selectCardsBodyCardIdsMax = 2;
+export const selectCardsBodyCardNumberMax = 400;
 
 export const SelectCardsBody = zod.object({
-  cardIds: zod.array(zod.number()).min(1).max(selectCardsBodyCardIdsMax),
+  cardNumber: zod.number().min(1).max(selectCardsBodyCardNumberMax),
 });
 
 export const SelectCardsResponse = zod.object({
@@ -220,6 +238,7 @@ export const SelectCardsResponse = zod.object({
   cards: zod.array(
     zod.object({
       cardId: zod.number(),
+      cardNumber: zod.number().optional(),
       numbers: zod.array(zod.array(zod.number().nullable())),
     }),
   ),
@@ -251,6 +270,7 @@ export const GetGameStateResponse = zod.object({
     .array(
       zod.object({
         cardId: zod.number(),
+        cardNumber: zod.number().optional(),
         numbers: zod.array(zod.array(zod.number().nullable())),
       }),
     )
@@ -395,6 +415,8 @@ export const AdminGetGameSettingsResponse = zod.object({
   drawIntervalSeconds: zod.number(),
   waitingRoomSeconds: zod.number(),
   jackpotPool: zod.number(),
+  drawingMode: zod.enum(["auto", "manual"]),
+  adminTelegramId: zod.string(),
 });
 
 /**
@@ -406,6 +428,8 @@ export const AdminUpdateGameSettingsBody = zod.object({
   drawIntervalSeconds: zod.number(),
   waitingRoomSeconds: zod.number(),
   jackpotPool: zod.number(),
+  drawingMode: zod.enum(["auto", "manual"]),
+  adminTelegramId: zod.string(),
 });
 
 export const AdminUpdateGameSettingsResponse = zod.object({
@@ -414,6 +438,17 @@ export const AdminUpdateGameSettingsResponse = zod.object({
   drawIntervalSeconds: zod.number(),
   waitingRoomSeconds: zod.number(),
   jackpotPool: zod.number(),
+  drawingMode: zod.enum(["auto", "manual"]),
+  adminTelegramId: zod.string(),
+});
+
+/**
+ * @summary Manually draw the next bingo number (admin only)
+ */
+export const AdminDrawNumberResponse = zod.object({
+  drawn: zod.number().nullish(),
+  continued: zod.boolean(),
+  gameId: zod.number(),
 });
 
 /**
@@ -441,6 +476,7 @@ export const AdminStartGameResponse = zod.object({
     .array(
       zod.object({
         cardId: zod.number(),
+        cardNumber: zod.number().optional(),
         numbers: zod.array(zod.array(zod.number().nullable())),
       }),
     )

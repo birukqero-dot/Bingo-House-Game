@@ -12,4 +12,5 @@ export interface LobbyState {
   waitingPlayers: number;
   countdown?: number | null;
   stake?: number | null;
+  gameInProgress: boolean;
 }
