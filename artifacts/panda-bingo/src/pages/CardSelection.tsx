@@ -8,6 +8,7 @@ import {
   useGetGameState,
   useGetBalance,
   useGetLobby,
+  usePreviewCard,
 } from "@workspace/api-client-react";
 import {
   CheckCircle2, Coins, Users, Clock, Lock, ChevronRight, AlertCircle,
@@ -100,6 +101,19 @@ export function CardSelection() {
 
   // Picked card's grid (for preview when claimed in cards step)
   const myClaimedEntry = cardPool?.find(c => c.isMine);
+
+  // Live preview of the deterministic 5x5 grid for the currently picked card slot.
+  // The same seed → same grid → identical to whatever gets persisted on claim.
+  const { data: previewData } = usePreviewCard(
+    pickedNumber ? { cardNumber: pickedNumber } : ({} as any),
+    { query: { enabled: !!pickedNumber && !myClaimedEntry } }
+  );
+
+  // Choose which grid to show: live preview before claim, the persisted grid after claim.
+  const previewCardNumber = myClaimedEntry?.cardNumber ?? pickedNumber;
+  const previewNumbers = (myClaimedEntry?.numbers as (number | null)[][] | null | undefined)
+    ?? (previewData?.numbers as (number | null)[][] | undefined)
+    ?? null;
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -253,18 +267,18 @@ export function CardSelection() {
               </div>
             )}
 
-            {/* Claimed card preview */}
-            {myClaimedEntry && myClaimedEntry.numbers && (
-              <div className="mt-6 bg-card border border-secondary/40 rounded-2xl p-4">
+            {/* Card preview — live as soon as the player taps a number, persisted after claim */}
+            {previewCardNumber && previewNumbers && (
+              <div className={`mt-6 bg-card border rounded-2xl p-4 ${myClaimedEntry ? "border-secondary/40" : "border-primary/40"}`}>
                 <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary" />
-                  Your card #{myClaimedEntry.cardNumber}
+                  <CheckCircle2 className={`w-3.5 h-3.5 ${myClaimedEntry ? "text-secondary" : "text-primary"}`} />
+                  {myClaimedEntry ? `Your card #${previewCardNumber}` : `Preview: card #${previewCardNumber}`}
                 </p>
                 <div className="grid grid-cols-5 gap-1">
                   {(["B", "I", "N", "G", "O"] as const).map(l => (
                     <div key={l} className="text-center font-display font-bold text-primary text-sm">{l}</div>
                   ))}
-                  {myClaimedEntry.numbers.flatMap((row: any[], r: number) =>
+                  {previewNumbers.flatMap((row: any[], r: number) =>
                     row.map((n, c) => (
                       <div key={`${r}-${c}`} className={`aspect-square rounded text-xs font-bold flex items-center justify-center
                         ${n === null ? "bg-primary/20 text-primary" : "bg-background border border-border"}`}>
@@ -273,12 +287,19 @@ export function CardSelection() {
                     ))
                   )}
                 </div>
-                <button
-                  onClick={() => setStep("waiting")}
-                  className="w-full mt-3 bg-primary text-primary-foreground py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5"
-                >
-                  Continue to Waiting Room <ChevronRight className="w-4 h-4" />
-                </button>
+                {myClaimedEntry && (
+                  <button
+                    onClick={() => setStep("waiting")}
+                    className="w-full mt-3 bg-primary text-primary-foreground py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5"
+                  >
+                    Continue to Waiting Room <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+                {!myClaimedEntry && (
+                  <p className="text-[10px] text-muted-foreground mt-2 text-center">
+                    This is the exact card you'll play with once you claim it.
+                  </p>
+                )}
               </div>
             )}
           </motion.main>
@@ -338,7 +359,30 @@ export function CardSelection() {
               </div>
             </div>
 
-            <div className="flex gap-2 mt-8">
+            {/* Same card grid carries through into the waiting room */}
+            {previewCardNumber && previewNumbers && (
+              <div className="mt-6 bg-card border border-secondary/40 rounded-2xl p-4 w-full max-w-xs">
+                <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5 justify-center">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary" />
+                  Your card #{previewCardNumber}
+                </p>
+                <div className="grid grid-cols-5 gap-1">
+                  {(["B", "I", "N", "G", "O"] as const).map(l => (
+                    <div key={l} className="text-center font-display font-bold text-primary text-sm">{l}</div>
+                  ))}
+                  {previewNumbers.flatMap((row: any[], r: number) =>
+                    row.map((n, c) => (
+                      <div key={`${r}-${c}`} className={`aspect-square rounded text-xs font-bold flex items-center justify-center
+                        ${n === null ? "bg-primary/20 text-primary" : "bg-background border border-border"}`}>
+                        {n ?? "★"}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 mt-6">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}

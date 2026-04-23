@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Api
   version: 0.1.0
-  description: Panda Bingo API
+  description: EthioRika Bingo API
 servers:
   - url: /api
     description: Base API path
@@ -45,6 +45,25 @@ paths:
       responses:
         "200":
           description: User registered or logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /auth/telegram-login:
+    post:
+      operationId: telegramLogin
+      tags: [auth]
+      summary: Sign in via the Telegram Login Widget (verified by bot token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelegramLoginRequest"
+      responses:
+        "200":
+          description: User logged in
           content:
             application/json:
               schema:
@@ -195,6 +214,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CardPoolEntry"
+
+  /game/preview-card:
+    get:
+      operationId: previewCard
+      tags: [game]
+      summary: Preview the deterministic 5x5 grid for a card slot before claiming
+      parameters:
+        - name: cardNumber
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 400
+      responses:
+        "200":
+          description: Preview grid for the requested card slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardPreview"
 
   /game/select-cards:
     post:
@@ -444,10 +484,36 @@ components:
           type: string
         username:
           type: string
+        photoUrl:
+          type: string
+          nullable: true
         referralCode:
           type: string
           nullable: true
       required: [telegramId, firstName]
+
+    TelegramLoginRequest:
+      type: object
+      description: Payload from the official Telegram Login Widget. Verified server-side via bot token.
+      properties:
+        id:
+          type: integer
+          format: int64
+        first_name:
+          type: string
+        last_name:
+          type: string
+        username:
+          type: string
+        photo_url:
+          type: string
+        auth_date:
+          type: integer
+        hash:
+          type: string
+        referralCode:
+          type: string
+      required: [id, first_name, auth_date, hash]
 
     UserProfile:
       type: object
@@ -462,6 +528,9 @@ components:
           type: string
           nullable: true
         username:
+          type: string
+          nullable: true
+        photoUrl:
           type: string
           nullable: true
         balance:
@@ -605,6 +674,20 @@ components:
         message:
           type: string
       required: [success, message, status]
+
+    CardPreview:
+      type: object
+      properties:
+        cardNumber:
+          type: integer
+        numbers:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+              nullable: true
+      required: [cardNumber, numbers]
 
     CardPoolEntry:
       type: object

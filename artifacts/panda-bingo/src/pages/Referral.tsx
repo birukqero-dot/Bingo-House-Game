@@ -19,8 +19,8 @@ export function Referral() {
   const handleShare = () => {
     if (info?.referralLink && navigator.share) {
       navigator.share({
-        title: 'Panda Bingo',
-        text: 'Join me on Panda Bingo and get a 20 ETB sign-up bonus!',
+        title: 'EthioRika Bingo',
+        text: 'Join me on EthioRika Bingo and get a 20 ETB sign-up bonus!',
         url: info.referralLink
       }).catch(console.error);
     } else {

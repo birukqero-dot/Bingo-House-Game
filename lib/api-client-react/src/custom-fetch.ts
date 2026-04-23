@@ -285,7 +285,9 @@ export async function customFetch<T = unknown>(
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
 
-  const telegramId = typeof localStorage !== "undefined" ? localStorage.getItem("panda_bingo_telegram_id") : null;
+  const telegramId = typeof localStorage !== "undefined"
+    ? (localStorage.getItem("ethiorika_telegram_id") || localStorage.getItem("panda_bingo_telegram_id"))
+    : null;
   if (telegramId) {
     headers.set("x-telegram-id", telegramId);
   }

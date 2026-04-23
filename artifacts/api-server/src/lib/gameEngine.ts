@@ -1,6 +1,6 @@
 import { db, gamesTable, bingoCardsTable, usersTable, transactionsTable, gameSettingsTable } from "@workspace/db";
 import { eq, and, isNull } from "drizzle-orm";
-import { generateBingoCard, checkBingo, getNextNumber } from "./bingo.js";
+import { generateBingoCardSeeded, checkBingo, getNextNumber } from "./bingo.js";
 
 interface GameTimer {
   gameId: number;
@@ -152,7 +152,8 @@ export async function claimCard(userId: number, gameId: number, cardNumber: numb
     throw new Error(`Card #${cardNumber} is already taken`);
   }
 
-  const grid = generateBingoCard();
+  // Deterministic by cardNumber so the user's preview matches the claimed card exactly.
+  const grid = generateBingoCardSeeded(cardNumber);
   try {
     const [card] = await db.insert(bingoCardsTable).values({
       userId,

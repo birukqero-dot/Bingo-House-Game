@@ -15,7 +15,7 @@ import {
   startGame,
   tryStartIfReady,
 } from "../lib/gameEngine.js";
-import { checkBingo } from "../lib/bingo.js";
+import { checkBingo, generateBingoCardSeeded } from "../lib/bingo.js";
 
 const router = Router();
 
@@ -124,6 +124,19 @@ router.post("/join", async (req, res) => {
  * Returns the full pool of 400 cards for the user's current game,
  * with claim status and the user's own card numbers visible.
  */
+/**
+ * Preview the deterministic 5x5 grid for a given card slot (1-400) WITHOUT claiming it.
+ * The same grid will be assigned if the player goes on to claim that slot.
+ */
+router.get("/preview-card", async (req, res) => {
+  const cardNumber = parseInt(String(req.query.cardNumber || ""), 10);
+  if (!Number.isFinite(cardNumber) || cardNumber < 1 || cardNumber > 400) {
+    return res.status(400).json({ error: "cardNumber must be between 1 and 400" });
+  }
+  const grid = generateBingoCardSeeded(cardNumber);
+  return res.json({ cardNumber, numbers: grid });
+});
+
 router.get("/cards", async (req, res) => {
   const telegramId = req.headers["x-telegram-id"] as string;
   if (!telegramId) return res.status(401).json({ error: "Unauthorized" });

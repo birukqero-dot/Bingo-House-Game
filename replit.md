@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Panda Bingo** - A Telegram Mini App for playing multiplayer Bingo with Ethiopian Birr (ETB). 
+**EthioRika Bingo** - A Telegram Mini App for playing multiplayer Bingo with Ethiopian Birr (ETB). 
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
@@ -19,7 +19,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite, TailwindCSS, Framer Motion, wouter
 
-## Panda Bingo Features
+## EthioRika Bingo Features
 
 - **Dark Theme** Telegram Mini App UI
 - **Multiplayer Bingo** - 5x5 grid with BINGO columns (1-75 numbers)
@@ -43,7 +43,9 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 - Users auto-register via Telegram WebApp `initDataUnsafe.user`
 - In non-Telegram environments, a demo user (`demo_user_123`) is used
-- Telegram ID stored in `localStorage` as `panda_bingo_telegram_id`
+- Telegram ID stored in `localStorage` as `ethiorika_telegram_id` (migrated from `panda_bingo_telegram_id`)
+- Browser-based sign-in uses the Telegram Login Widget; payload is verified with `TELEGRAM_BOT_TOKEN` via `/auth/telegram-login`. Inside the Telegram Mini App, auto-register via `initDataUnsafe.user`.
+- Profile picture (`photo_url` from Telegram) is stored on the user row and shown in the TopBar.
 - `x-telegram-id` header injected automatically in all API calls via `custom-fetch.ts`
 
 ## Structure

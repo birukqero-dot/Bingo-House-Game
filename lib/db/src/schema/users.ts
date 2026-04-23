@@ -8,6 +8,7 @@ export const usersTable = pgTable("users", {
   firstName: text("first_name").notNull(),
   lastName: text("last_name"),
   username: text("username"),
+  photoUrl: text("photo_url"),
   balance: numeric("balance", { precision: 12, scale: 2 }).notNull().default("0"),
   bonusBalance: numeric("bonus_balance", { precision: 12, scale: 2 }).notNull().default("0"),
   totalDeposited: numeric("total_deposited", { precision: 12, scale: 2 }).notNull().default("0"),

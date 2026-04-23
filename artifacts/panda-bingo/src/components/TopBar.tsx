@@ -10,15 +10,27 @@ export function TopBar() {
   return (
     <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border p-4 flex items-center justify-between">
       <Link href="/" className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-secondary/20 p-1 border border-secondary flex items-center justify-center overflow-hidden">
-          <img 
-            src={`${import.meta.env.BASE_URL}images/panda-neon-logo.png`} 
-            alt="Logo" 
-            className="w-full h-full object-cover rounded-full"
-          />
+        <div className="w-10 h-10 rounded-full bg-secondary/20 p-0.5 border border-secondary flex items-center justify-center overflow-hidden">
+          {user?.photoUrl ? (
+            <img
+              src={user.photoUrl}
+              alt={user.firstName || "Profile"}
+              className="w-full h-full object-cover rounded-full"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ) : (
+            <img
+              src={`${import.meta.env.BASE_URL}images/panda-neon-logo.png`}
+              alt="Logo"
+              className="w-full h-full object-cover rounded-full"
+            />
+          )}
         </div>
         <div>
-          <h1 className="font-display font-bold text-lg leading-none text-white tracking-wide">PANDA<span className="text-primary">BINGO</span></h1>
+          <h1 className="font-display font-bold text-lg leading-none text-white tracking-wide">ETHIORIKA<span className="text-primary">BINGO</span></h1>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <UserCircle className="w-3 h-3" /> {user?.firstName}
           </p>
