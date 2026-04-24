@@ -30,3 +30,23 @@ timeoutMs = 20000
 [userenv.shared]
 TELEGRAM_BOT_TOKEN = "8763127710:AAEdnNfewFxodSddf6EqiDsg2UTQp0jNMBM"
 VITE_TELEGRAM_BOT_USERNAME = "Ethiorikaabot"
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 80
+
+[[ports]]
+localPort = 8082
+externalPort = 3000
+
+[[ports]]
+localPort = 22575
+externalPort = 3002
+
+[[ports]]
+localPort = 22576
+externalPort = 3001
