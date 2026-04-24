@@ -29,3 +29,4 @@ timeoutMs = 20000
 
 [userenv.shared]
 TELEGRAM_BOT_TOKEN = "8763127710:AAEdnNfewFxodSddf6EqiDsg2UTQp0jNMBM"
+VITE_TELEGRAM_BOT_USERNAME = "Ethiorikaabot"
