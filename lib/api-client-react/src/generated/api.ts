@@ -27,6 +27,7 @@ import type {
   CardPreview,
   ClaimBingoRequest,
   ClaimBingoResponse,
+  DashboardStats,
   DepositRequest,
   DrawNumberResponse,
   GameResult,
@@ -1420,6 +1421,82 @@ export function useGetGameHistory<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetGameHistoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get aggregated dashboard stats (admin only)
+ */
+export const getAdminGetDashboardStatsUrl = () => {
+  return `/api/admin/dashboard-stats`;
+};
+
+export const adminGetDashboardStats = async (
+  options?: RequestInit,
+): Promise<DashboardStats> => {
+  return customFetch<DashboardStats>(getAdminGetDashboardStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetDashboardStatsQueryKey = () => {
+  return [`/api/admin/dashboard-stats`] as const;
+};
+
+export const getAdminGetDashboardStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetDashboardStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDashboardStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getAdminGetDashboardStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminGetDashboardStats>>
+  > = ({ signal }) => adminGetDashboardStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDashboardStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetDashboardStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetDashboardStats>>
+>;
+export type AdminGetDashboardStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get aggregated dashboard stats (admin only)
+ */
+
+export function useAdminGetDashboardStats<
+  TData = Awaited<ReturnType<typeof adminGetDashboardStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetDashboardStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetDashboardStatsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

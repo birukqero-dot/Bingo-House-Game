@@ -315,6 +315,53 @@ export interface GameSettings {
   adminTelegramId: string;
 }
 
+export type DashboardStatsDepositsToday = {
+  count: number;
+  total: number;
+};
+
+export type DashboardStatsDepositsAllTime = {
+  count: number;
+  total: number;
+};
+
+export type DashboardStatsWithdrawalsToday = {
+  count: number;
+  total: number;
+};
+
+export type DashboardStatsWithdrawalsAllTime = {
+  count: number;
+  total: number;
+};
+
+export type DashboardStatsDailyBreakdownItem = {
+  date: string;
+  profit: number;
+  deposits: number;
+  withdrawals: number;
+};
+
+export interface DashboardStats {
+  totalUsers: number;
+  newSignupsToday: number;
+  blockedUsers: number;
+  activePlayers: number;
+  depositsToday: DashboardStatsDepositsToday;
+  depositsAllTime: DashboardStatsDepositsAllTime;
+  withdrawalsToday: DashboardStatsWithdrawalsToday;
+  withdrawalsAllTime: DashboardStatsWithdrawalsAllTime;
+  bonusesToday: number;
+  bonusesAllTime: number;
+  profitToday: number;
+  profitAllTime: number;
+  gamesFinishedToday: number;
+  gamesFinishedAllTime: number;
+  pendingDepositsCount: number;
+  pendingWithdrawalsCount: number;
+  dailyBreakdown: DashboardStatsDailyBreakdownItem[];
+}
+
 export interface BlockUserRequest {
   userId: number;
   blocked: boolean;

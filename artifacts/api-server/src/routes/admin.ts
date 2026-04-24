@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, usersTable, transactionsTable, gamesTable, gameSettingsTable, bingoCardsTable } from "@workspace/db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
 import {
   startGame, drawNextNumber, stopDrawingNumbers, startDrawingNumbers,
   getActiveGameByStake, getCurrentActiveGame,
@@ -8,12 +8,13 @@ import {
 
 const router = Router();
 
-const FALLBACK_ADMIN_ID = "7014351193";
-
-async function getAdminTelegramId(): Promise<string> {
-  const settings = await db.query.gameSettingsTable.findFirst();
-  return settings?.adminTelegramId || FALLBACK_ADMIN_ID;
-}
+/**
+ * Admin Telegram ID is HARDCODED for security.
+ * It cannot be changed from the dashboard, the database, environment, or any
+ * client-supplied input. The only person who can access /admin/* endpoints is
+ * the Telegram account whose ID matches this constant.
+ */
+export const ADMIN_TELEGRAM_ID = "7014351193";
 
 async function requireAdmin(req: any, res: any): Promise<boolean> {
   const telegramId = req.headers["x-telegram-id"] as string;
@@ -21,13 +22,102 @@ async function requireAdmin(req: any, res: any): Promise<boolean> {
     res.status(401).json({ error: "Unauthorized" });
     return false;
   }
-  const adminId = await getAdminTelegramId();
-  if (telegramId !== adminId) {
+  if (telegramId !== ADMIN_TELEGRAM_ID) {
     res.status(403).json({ error: "Admin access required" });
     return false;
   }
   return true;
 }
+
+function startOfToday(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function startOfDayUTC(daysAgo: number): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - daysAgo);
+  return d;
+}
+
+/**
+ * Aggregated financial + user dashboard. Admin only.
+ */
+router.get("/dashboard-stats", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const today = startOfToday();
+
+  const [allUsers, allTx, allGames, signupsToday] = await Promise.all([
+    db.query.usersTable.findMany(),
+    db.query.transactionsTable.findMany(),
+    db.query.gamesTable.findMany({ where: eq(gamesTable.status, "finished") }),
+    db.query.usersTable.findMany({ where: gte(usersTable.createdAt, today) }),
+  ]);
+
+  const sumApproved = (type: string, sinceDate?: Date) =>
+    allTx
+      .filter(t => t.type === type && t.status === "approved" && (!sinceDate || t.createdAt >= sinceDate))
+      .reduce((s, t) => s + parseFloat(t.amount), 0);
+
+  const countApproved = (type: string, sinceDate?: Date) =>
+    allTx.filter(t => t.type === type && t.status === "approved" && (!sinceDate || t.createdAt >= sinceDate)).length;
+
+  const profitFromGames = (sinceDate?: Date) =>
+    allGames
+      .filter(g => g.finishedAt && (!sinceDate || g.finishedAt >= sinceDate))
+      .reduce((s, g) => s + (parseFloat(g.prizePool) - parseFloat(g.winnerPrize || "0")), 0);
+
+  // 7-day breakdown for the profit chart
+  const dailyBreakdown: Array<{ date: string; profit: number; deposits: number; withdrawals: number }> = [];
+  for (let i = 6; i >= 0; i--) {
+    const dayStart = startOfDayUTC(i);
+    const dayEnd = startOfDayUTC(i - 1);
+    const profit = allGames
+      .filter(g => g.finishedAt && g.finishedAt >= dayStart && g.finishedAt < dayEnd)
+      .reduce((s, g) => s + (parseFloat(g.prizePool) - parseFloat(g.winnerPrize || "0")), 0);
+    const deposits = allTx
+      .filter(t => t.type === "deposit" && t.status === "approved" && t.createdAt >= dayStart && t.createdAt < dayEnd)
+      .reduce((s, t) => s + parseFloat(t.amount), 0);
+    const withdrawals = allTx
+      .filter(t => t.type === "withdrawal" && t.status === "approved" && t.createdAt >= dayStart && t.createdAt < dayEnd)
+      .reduce((s, t) => s + parseFloat(t.amount), 0);
+    dailyBreakdown.push({
+      date: dayStart.toISOString().slice(0, 10),
+      profit, deposits, withdrawals,
+    });
+  }
+
+  const pendingDeposits = allTx.filter(t => t.type === "deposit" && t.status === "pending");
+  const pendingWithdrawals = allTx.filter(t => t.type === "withdrawal" && t.status === "pending");
+
+  return res.json({
+    totalUsers: allUsers.length,
+    newSignupsToday: signupsToday.length,
+    blockedUsers: allUsers.filter(u => u.isBlocked).length,
+    activePlayers: allUsers.filter(u => u.currentGameId !== null).length,
+
+    depositsToday: { count: countApproved("deposit", today), total: sumApproved("deposit", today) },
+    depositsAllTime: { count: countApproved("deposit"), total: sumApproved("deposit") },
+    withdrawalsToday: { count: countApproved("withdrawal", today), total: sumApproved("withdrawal", today) },
+    withdrawalsAllTime: { count: countApproved("withdrawal"), total: sumApproved("withdrawal") },
+
+    bonusesToday: sumApproved("bonus", today),
+    bonusesAllTime: sumApproved("bonus"),
+
+    profitToday: profitFromGames(today),
+    profitAllTime: profitFromGames(),
+    gamesFinishedToday: allGames.filter(g => g.finishedAt && g.finishedAt >= today).length,
+    gamesFinishedAllTime: allGames.length,
+
+    pendingDepositsCount: pendingDeposits.length,
+    pendingWithdrawalsCount: pendingWithdrawals.length,
+
+    dailyBreakdown,
+  });
+});
 
 router.get("/users", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
@@ -139,7 +229,7 @@ router.get("/game-settings", async (req, res) => {
       minBet: "10", houseEdgePercent: "20",
       drawIntervalSeconds: 7, waitingRoomSeconds: 40,
       jackpotPool: "4000", drawingMode: "auto",
-      adminTelegramId: FALLBACK_ADMIN_ID,
+      adminTelegramId: ADMIN_TELEGRAM_ID,
     }).returning();
     settings = s;
   }
@@ -150,7 +240,7 @@ router.get("/game-settings", async (req, res) => {
     waitingRoomSeconds: settings.waitingRoomSeconds,
     jackpotPool: parseFloat(settings.jackpotPool),
     drawingMode: settings.drawingMode,
-    adminTelegramId: settings.adminTelegramId,
+    adminTelegramId: ADMIN_TELEGRAM_ID,
   });
 });
 
@@ -158,11 +248,13 @@ router.post("/game-settings", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
   const {
     minBet, houseEdgePercent, drawIntervalSeconds,
-    waitingRoomSeconds, jackpotPool, drawingMode, adminTelegramId,
+    waitingRoomSeconds, jackpotPool, drawingMode,
   } = req.body;
+  // adminTelegramId is intentionally NOT read from the body — the admin ID is
+  // hardcoded server-side and cannot be reassigned through the API.
 
   const existing = await db.query.gameSettingsTable.findFirst();
-  const update: any = { updatedAt: new Date() };
+  const update: any = { updatedAt: new Date(), adminTelegramId: ADMIN_TELEGRAM_ID };
   if (minBet !== undefined) update.minBet = String(minBet);
   if (houseEdgePercent !== undefined) update.houseEdgePercent = String(houseEdgePercent);
   if (drawIntervalSeconds !== undefined) update.drawIntervalSeconds = drawIntervalSeconds;
@@ -173,9 +265,6 @@ router.post("/game-settings", async (req, res) => {
       return res.status(400).json({ error: "drawingMode must be 'auto' or 'manual'" });
     }
     update.drawingMode = drawingMode;
-  }
-  if (adminTelegramId !== undefined && String(adminTelegramId).trim()) {
-    update.adminTelegramId = String(adminTelegramId).trim();
   }
 
   if (existing) {
@@ -188,7 +277,7 @@ router.post("/game-settings", async (req, res) => {
       waitingRoomSeconds: update.waitingRoomSeconds ?? 40,
       jackpotPool: update.jackpotPool || "4000",
       drawingMode: update.drawingMode ?? "auto",
-      adminTelegramId: update.adminTelegramId ?? FALLBACK_ADMIN_ID,
+      adminTelegramId: ADMIN_TELEGRAM_ID,
     });
   }
 
@@ -214,7 +303,7 @@ router.post("/game-settings", async (req, res) => {
     waitingRoomSeconds: fresh!.waitingRoomSeconds,
     jackpotPool: parseFloat(fresh!.jackpotPool),
     drawingMode: fresh!.drawingMode,
-    adminTelegramId: fresh!.adminTelegramId,
+    adminTelegramId: ADMIN_TELEGRAM_ID,
   });
 });
 

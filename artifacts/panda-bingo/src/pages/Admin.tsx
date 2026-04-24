@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { TopBar } from "@/components/TopBar";
+import { useAuth } from "@/components/AuthWrapper";
 import {
   useAdminGetUsers,
   useAdminGetTransactions,
@@ -12,6 +13,7 @@ import {
   useAdminUpdateGameSettings,
   useAdminBlockUser,
   useAdminDrawNumber,
+  useAdminGetDashboardStats,
 } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
@@ -19,15 +21,17 @@ import {
   CheckCircle2, XCircle, Play, Wallet, ShieldAlert,
   Users, ArrowUpDown, Settings, Megaphone, ArrowLeft,
   Ban, RefreshCcw, AlertCircle, Trophy, ChevronDown, ChevronUp,
-  Hand, Bot, Hash, Key,
+  Hand, Bot, Hash, Key, LayoutDashboard, TrendingUp, Gift, Lock,
+  ArrowDownToLine, ArrowUpFromLine, UserPlus,
 } from "lucide-react";
 import { useEffect } from "react";
 
-type Tab = "transactions" | "users" | "settings" | "broadcast";
+type Tab = "dashboard" | "transactions" | "users" | "settings" | "broadcast";
 
 export function Admin() {
   const [, setLocation] = useLocation();
-  const [tab, setTab] = useState<Tab>("transactions");
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>("dashboard");
   const [expandedTx, setExpandedTx] = useState<number | null>(null);
   const [broadcastMsg, setBroadcastMsg] = useState("");
   const [broadcastResult, setBroadcastResult] = useState<string>("");
@@ -43,6 +47,9 @@ export function Admin() {
     query: { enabled: tab === "transactions", refetchInterval: 10000 },
   });
   const { data: gameSettings } = useAdminGetGameSettings({ query: { enabled: tab === "settings" } });
+  const { data: dashboardStats, refetch: refetchStats, isLoading: statsLoading } = useAdminGetDashboardStats({
+    query: { enabled: tab === "dashboard", refetchInterval: 15000 },
+  });
 
   const approveMutation = useAdminApproveTransaction();
   const adjustMutation = useAdminAdjustBalance();
@@ -56,7 +63,6 @@ export function Admin() {
     minBet: 10, houseEdgePercent: 20, drawIntervalSeconds: 7,
     waitingRoomSeconds: 40, jackpotPool: 4000,
     drawingMode: "auto" as "auto" | "manual",
-    adminTelegramId: "",
   });
   const [lastDrawn, setLastDrawn] = useState<number | null>(null);
   const [drawError, setDrawError] = useState<string>("");
@@ -71,7 +77,6 @@ export function Admin() {
         waitingRoomSeconds: gameSettings.waitingRoomSeconds,
         jackpotPool: gameSettings.jackpotPool,
         drawingMode: gameSettings.drawingMode as "auto" | "manual",
-        adminTelegramId: gameSettings.adminTelegramId || "",
       });
     }
   }, [gameSettings]);
@@ -119,10 +124,45 @@ export function Admin() {
     refetchUsers();
   };
 
+  // ── HARD CLIENT-SIDE GATE ──
+  // The server *also* enforces this on every /admin/* request, but we block the
+  // UI as well so a non-admin never even sees the panel.
+  useEffect(() => {
+    if (user && !user.isAdmin) {
+      setLocation("/");
+    }
+  }, [user, setLocation]);
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+  if (!user.isAdmin) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background px-6 text-center">
+        <Lock className="w-12 h-12 text-destructive mb-4" />
+        <h1 className="font-display font-bold text-xl mb-2">Access denied</h1>
+        <p className="text-muted-foreground text-sm mb-6">
+          This page is restricted. Only the registered admin Telegram account can view it.
+        </p>
+        <button
+          onClick={() => setLocation("/")}
+          className="bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-bold text-sm"
+        >
+          Back to home
+        </button>
+      </div>
+    );
+  }
+
   const pendingTxs = transactions?.filter(tx => tx.status === "pending") ?? [];
   const displayedTxs = txFilter === "pending" ? pendingTxs : (transactions ?? []);
 
   const tabs = [
+    { key: "dashboard" as Tab, label: "Dashboard", icon: LayoutDashboard },
     { key: "transactions" as Tab, label: "Transactions", icon: ArrowUpDown, badge: pendingTxs.length },
     { key: "users" as Tab, label: "Users", icon: Users },
     { key: "settings" as Tab, label: "Settings", icon: Settings },
@@ -203,6 +243,189 @@ export function Admin() {
       </div>
 
       <main className="flex-1 p-4 max-w-4xl mx-auto w-full pb-20">
+
+        {/* ── DASHBOARD TAB ── */}
+        {tab === "dashboard" && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display font-bold text-lg">Overview</h2>
+                <p className="text-xs text-muted-foreground">Live financial & user stats. Refreshes every 15s.</p>
+              </div>
+              <button
+                onClick={() => refetchStats()}
+                className="text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-card transition-colors"
+              >
+                <RefreshCcw className={`w-4 h-4 ${statsLoading ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+
+            {statsLoading && !dashboardStats ? (
+              <div className="flex justify-center py-16">
+                <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : dashboardStats ? (
+              <>
+                {/* User stats row */}
+                <div>
+                  <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" /> Users
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <StatCard
+                      icon={<Users className="w-4 h-4 text-primary" />}
+                      label="Total Users"
+                      value={dashboardStats.totalUsers.toString()}
+                    />
+                    <StatCard
+                      icon={<UserPlus className="w-4 h-4 text-secondary" />}
+                      label="New Today"
+                      value={`+${dashboardStats.newSignupsToday}`}
+                      tone="secondary"
+                    />
+                    <StatCard
+                      icon={<Trophy className="w-4 h-4 text-accent" />}
+                      label="In Game"
+                      value={dashboardStats.activePlayers.toString()}
+                      tone="accent"
+                    />
+                    <StatCard
+                      icon={<Ban className="w-4 h-4 text-destructive" />}
+                      label="Blocked"
+                      value={dashboardStats.blockedUsers.toString()}
+                      tone="destructive"
+                    />
+                  </div>
+                </div>
+
+                {/* Profit row */}
+                <div>
+                  <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5" /> Daily Profit
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatCard
+                      icon={<TrendingUp className="w-4 h-4 text-primary" />}
+                      label="Profit Today"
+                      value={formatCurrency(dashboardStats.profitToday)}
+                      sub={`${dashboardStats.gamesFinishedToday} games`}
+                    />
+                    <StatCard
+                      icon={<TrendingUp className="w-4 h-4 text-primary" />}
+                      label="Profit All-Time"
+                      value={formatCurrency(dashboardStats.profitAllTime)}
+                      sub={`${dashboardStats.gamesFinishedAllTime} games total`}
+                    />
+                  </div>
+                </div>
+
+                {/* Money flow row */}
+                <div>
+                  <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Wallet className="w-3.5 h-3.5" /> Deposits & Withdrawals
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatCard
+                      icon={<ArrowDownToLine className="w-4 h-4 text-primary" />}
+                      label="Deposits Today"
+                      value={formatCurrency(dashboardStats.depositsToday.total)}
+                      sub={`${dashboardStats.depositsToday.count} approved`}
+                    />
+                    <StatCard
+                      icon={<ArrowUpFromLine className="w-4 h-4 text-accent" />}
+                      label="Withdrawals Today"
+                      value={formatCurrency(dashboardStats.withdrawalsToday.total)}
+                      sub={`${dashboardStats.withdrawalsToday.count} approved`}
+                      tone="accent"
+                    />
+                    <StatCard
+                      icon={<ArrowDownToLine className="w-4 h-4 text-muted-foreground" />}
+                      label="Deposits All-Time"
+                      value={formatCurrency(dashboardStats.depositsAllTime.total)}
+                      sub={`${dashboardStats.depositsAllTime.count} approved`}
+                    />
+                    <StatCard
+                      icon={<ArrowUpFromLine className="w-4 h-4 text-muted-foreground" />}
+                      label="Withdrawals All-Time"
+                      value={formatCurrency(dashboardStats.withdrawalsAllTime.total)}
+                      sub={`${dashboardStats.withdrawalsAllTime.count} approved`}
+                    />
+                  </div>
+                  {(dashboardStats.pendingDepositsCount > 0 || dashboardStats.pendingWithdrawalsCount > 0) && (
+                    <button
+                      onClick={() => setTab("transactions")}
+                      className="w-full mt-2 bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 rounded-xl py-2.5 text-xs font-bold flex items-center justify-center gap-2 hover:bg-yellow-500/15 transition-colors"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      {dashboardStats.pendingDepositsCount} deposit · {dashboardStats.pendingWithdrawalsCount} withdrawal pending — review now
+                    </button>
+                  )}
+                </div>
+
+                {/* Bonuses row */}
+                <div>
+                  <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5" /> Bonuses Given
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatCard
+                      icon={<Gift className="w-4 h-4 text-secondary" />}
+                      label="Bonuses Today"
+                      value={formatCurrency(dashboardStats.bonusesToday)}
+                      tone="secondary"
+                    />
+                    <StatCard
+                      icon={<Gift className="w-4 h-4 text-secondary" />}
+                      label="Bonuses All-Time"
+                      value={formatCurrency(dashboardStats.bonusesAllTime)}
+                      tone="secondary"
+                    />
+                  </div>
+                </div>
+
+                {/* 7-day breakdown */}
+                <div className="bg-card border border-border rounded-2xl p-4">
+                  <h3 className="text-xs font-bold uppercase text-muted-foreground mb-3 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5" /> Last 7 Days
+                  </h3>
+                  <div className="space-y-1.5">
+                    {(() => {
+                      const maxAbs = Math.max(
+                        1,
+                        ...dashboardStats.dailyBreakdown.map(d => Math.max(d.profit, d.deposits, d.withdrawals))
+                      );
+                      return dashboardStats.dailyBreakdown.map(d => (
+                        <div key={d.date} className="flex items-center gap-2 text-xs">
+                          <span className="w-16 font-mono text-muted-foreground shrink-0">
+                            {format(new Date(d.date), "MMM d")}
+                          </span>
+                          <div className="flex-1 flex items-center gap-1 min-w-0">
+                            <div
+                              className="h-5 bg-primary/70 rounded-sm"
+                              style={{ width: `${(d.profit / maxAbs) * 100}%`, minWidth: d.profit > 0 ? "2px" : "0" }}
+                              title={`Profit: ${formatCurrency(d.profit)}`}
+                            />
+                          </div>
+                          <span className="w-20 text-right font-bold text-primary shrink-0">
+                            {formatCurrency(d.profit)}
+                          </span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-3 text-center">
+                    Bars show daily house profit (prize pool minus winner payout).
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="text-center text-muted-foreground py-12">
+                <AlertCircle className="w-10 h-10 mx-auto mb-2 text-destructive/40" />
+                <p>Could not load dashboard stats.</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── TRANSACTIONS TAB ── */}
         {tab === "transactions" && (
@@ -463,20 +686,19 @@ export function Admin() {
                   </p>
                 </div>
 
-                {/* Admin Telegram Token / ID */}
+                {/* Admin Telegram ID — locked, hardcoded server-side */}
                 <div>
-                  <label className="block text-sm font-medium mb-1.5 text-muted-foreground flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5" /> Admin Telegram ID
+                  <label className="text-sm font-medium mb-1.5 text-muted-foreground flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-destructive" /> Admin Telegram ID (locked)
                   </label>
-                  <input
-                    type="text"
-                    value={settingsForm.adminTelegramId}
-                    onChange={e => setSettingsForm(p => ({ ...p, adminTelegramId: e.target.value }))}
-                    placeholder="e.g. 7014351193"
-                    className="w-full bg-input border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-mono"
-                  />
+                  <div className="w-full bg-input/50 border border-border rounded-xl px-4 py-3 text-muted-foreground font-mono flex items-center justify-between">
+                    <span>{gameSettings?.adminTelegramId ?? "—"}</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wide text-destructive bg-destructive/10 px-2 py-0.5 rounded">
+                      Hardcoded
+                    </span>
+                  </div>
                   <p className="text-[11px] text-muted-foreground mt-1">
-                    Only this Telegram user can access the admin panel. Change carefully — wrong value will lock you out.
+                    The admin Telegram ID is fixed in the server code. It cannot be changed from this dashboard, the database, or any API call.
                   </p>
                 </div>
 
@@ -607,6 +829,34 @@ export function Admin() {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+interface StatCardProps {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "primary" | "secondary" | "accent" | "destructive";
+}
+
+function StatCard({ icon, label, value, sub, tone = "primary" }: StatCardProps) {
+  const toneClass = {
+    primary: "text-white",
+    secondary: "text-secondary",
+    accent: "text-accent",
+    destructive: "text-destructive",
+  }[tone];
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-3">
+      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase mb-1">
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <div className={`font-display font-bold text-lg ${toneClass} truncate`}>{value}</div>
+      {sub && <div className="text-[10px] text-muted-foreground mt-0.5 truncate">{sub}</div>}
     </div>
   );
 }

@@ -302,6 +302,19 @@ paths:
                 items:
                   $ref: "#/components/schemas/GameResult"
 
+  /admin/dashboard-stats:
+    get:
+      operationId: adminGetDashboardStats
+      tags: [admin]
+      summary: Get aggregated dashboard stats (admin only)
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
   /admin/users:
     get:
       operationId: adminGetUsers
@@ -941,6 +954,74 @@ components:
         adminTelegramId:
           type: string
       required: [minBet, houseEdgePercent, drawIntervalSeconds, waitingRoomSeconds, jackpotPool, drawingMode, adminTelegramId]
+
+    DashboardStats:
+      type: object
+      properties:
+        totalUsers: { type: integer }
+        newSignupsToday: { type: integer }
+        blockedUsers: { type: integer }
+        activePlayers: { type: integer }
+        depositsToday:
+          type: object
+          properties:
+            count: { type: integer }
+            total: { type: number }
+          required: [count, total]
+        depositsAllTime:
+          type: object
+          properties:
+            count: { type: integer }
+            total: { type: number }
+          required: [count, total]
+        withdrawalsToday:
+          type: object
+          properties:
+            count: { type: integer }
+            total: { type: number }
+          required: [count, total]
+        withdrawalsAllTime:
+          type: object
+          properties:
+            count: { type: integer }
+            total: { type: number }
+          required: [count, total]
+        bonusesToday: { type: number }
+        bonusesAllTime: { type: number }
+        profitToday: { type: number }
+        profitAllTime: { type: number }
+        gamesFinishedToday: { type: integer }
+        gamesFinishedAllTime: { type: integer }
+        pendingDepositsCount: { type: integer }
+        pendingWithdrawalsCount: { type: integer }
+        dailyBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string }
+              profit: { type: number }
+              deposits: { type: number }
+              withdrawals: { type: number }
+            required: [date, profit, deposits, withdrawals]
+      required:
+        - totalUsers
+        - newSignupsToday
+        - blockedUsers
+        - activePlayers
+        - depositsToday
+        - depositsAllTime
+        - withdrawalsToday
+        - withdrawalsAllTime
+        - bonusesToday
+        - bonusesAllTime
+        - profitToday
+        - profitAllTime
+        - gamesFinishedToday
+        - gamesFinishedAllTime
+        - pendingDepositsCount
+        - pendingWithdrawalsCount
+        - dailyBreakdown
 
     BlockUserRequest:
       type: object

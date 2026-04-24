@@ -364,6 +364,48 @@ export const GetGameHistoryResponseItem = zod.object({
 export const GetGameHistoryResponse = zod.array(GetGameHistoryResponseItem);
 
 /**
+ * @summary Get aggregated dashboard stats (admin only)
+ */
+export const AdminGetDashboardStatsResponse = zod.object({
+  totalUsers: zod.number(),
+  newSignupsToday: zod.number(),
+  blockedUsers: zod.number(),
+  activePlayers: zod.number(),
+  depositsToday: zod.object({
+    count: zod.number(),
+    total: zod.number(),
+  }),
+  depositsAllTime: zod.object({
+    count: zod.number(),
+    total: zod.number(),
+  }),
+  withdrawalsToday: zod.object({
+    count: zod.number(),
+    total: zod.number(),
+  }),
+  withdrawalsAllTime: zod.object({
+    count: zod.number(),
+    total: zod.number(),
+  }),
+  bonusesToday: zod.number(),
+  bonusesAllTime: zod.number(),
+  profitToday: zod.number(),
+  profitAllTime: zod.number(),
+  gamesFinishedToday: zod.number(),
+  gamesFinishedAllTime: zod.number(),
+  pendingDepositsCount: zod.number(),
+  pendingWithdrawalsCount: zod.number(),
+  dailyBreakdown: zod.array(
+    zod.object({
+      date: zod.string(),
+      profit: zod.number(),
+      deposits: zod.number(),
+      withdrawals: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Get all users (admin only)
  */
 export const AdminGetUsersResponseItem = zod.object({
